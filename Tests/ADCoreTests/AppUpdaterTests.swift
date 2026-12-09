@@ -160,18 +160,97 @@ struct AppUpdaterTests {
         let flag = try sandbox.writeText("\(target.lastPathComponent)/version", text: "old")
         _ = try sandbox.writeText("\(work.lastPathComponent)/replacement.app/version", text: "new")
         _ = try sandbox.writeText("\(stage.lastPathComponent)/staged", text: "new")
-        let shell = URL(fileURLWithPath: "/bin/sh")
         // This positive PID exceeds macOS's PID range, so the helper can proceed immediately.
-        let arguments = ["-c", UpdateInstaller.replacementScript, "panekit-update", "999999", target.path, work.path, stage.path]
-        #expect(try runChild(shell, arguments: arguments + ["/usr/bin/false"]) == 1)
+        #expect(UpdateInstaller.applyUpdate(pid: 999_999, target: target.path, work: work.path, stage: stage.path, launch: "/usr/bin/false") == 1)
         #expect(try String(contentsOf: flag, encoding: .utf8) == "old")
         #expect(FileManager.default.fileExists(atPath: stage.path))
 
         _ = try sandbox.writeText("\(work.lastPathComponent)/replacement.app/version", text: "new")
-        #expect(try runChild(shell, arguments: arguments + ["/usr/bin/true"]) == 0)
+        #expect(UpdateInstaller.applyUpdate(pid: 999_999, target: target.path, work: work.path, stage: stage.path, launch: "/usr/bin/true") == 0)
         #expect(try String(contentsOf: flag, encoding: .utf8) == "new")
         #expect(!FileManager.default.fileExists(atPath: work.path))
         #expect(!FileManager.default.fileExists(atPath: stage.path))
+    }
+
+    @Test func relocatorClassifiesDownloadsTranslocationAndInstalledLocations() throws {
+        let sandbox = try TestSandbox(prefix: "Relocator")
+        defer { try? sandbox.cleanup() }
+        let downloads = try sandbox.checked(sandbox.root.appendingPathComponent("Downloads", isDirectory: true))
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        let inDownloads = try sandbox.writeText("Downloads/Demo.app/Contents/Info.plist", text: "x")
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let inApps = try sandbox.writeText("Applications/Demo.app/Contents/Info.plist", text: "x")
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let translocated = URL(fileURLWithPath: "/private/var/folders/aa/bb/T/AppTranslocation/1234/d/Demo.app")
+        let plainBinary = try sandbox.writeText("Downloads/tool", text: "x")
+
+        #expect(AppRelocator.location(of: inDownloads, downloadsDirectory: downloads, checkSystemTranslocation: false) == .downloads)
+        #expect(AppRelocator.location(of: inApps, downloadsDirectory: downloads, checkSystemTranslocation: false) == .installed)
+        #expect(AppRelocator.location(of: translocated, downloadsDirectory: downloads, checkSystemTranslocation: false) == .translocated)
+        #expect(AppRelocator.location(of: plainBinary, downloadsDirectory: downloads, checkSystemTranslocation: false) == .installed)
+    }
+
+    @Test func installerMovesFreshBundleAndElevatesWhenReadOnlyTarget() throws {
+        let sandbox = try TestSandbox(prefix: "UpdateElevate")
+        defer { try? sandbox.cleanup() }
+        let appsDir = try sandbox.checked(sandbox.root.appendingPathComponent("Applications", isDirectory: true))
+        let downloadsDir = try sandbox.checked(sandbox.root.appendingPathComponent("Downloads", isDirectory: true))
+        try FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+
+        let sourceInDownloads = try sandbox.writeText("Downloads/Demo.app/Contents/version", text: "v2")
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let nonDownloadsSource = try sandbox.writeText("Other/Keep.app/Contents/version", text: "keep")
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let target = appsDir.appendingPathComponent("Demo.app", isDirectory: true)
+        let stage = try sandbox.checked(sandbox.root.appendingPathComponent("ADUpdate-\(UUID().uuidString)"))
+        _ = try sandbox.writeText("\(stage.lastPathComponent)/staged", text: "v2")
+
+        // 1. Fresh install via applyElevatedUpdate (target does not exist yet) + cleanup of Downloads copy only.
+        #expect(UpdateInstaller.applyElevatedUpdate(
+            pid: 999_999, uid: getuid(), target: target.path, source: sourceInDownloads.path,
+            stage: stage.path, launch: "/usr/bin/true", cleanupSource: sourceInDownloads.path
+        ) == 0)
+        #expect(try String(contentsOf: target.appendingPathComponent("Contents/version"), encoding: .utf8) == "v2")
+        #expect(!FileManager.default.fileExists(atPath: sourceInDownloads.path))
+        #expect(!FileManager.default.fileExists(atPath: stage.path))
+
+        // Cleanup guard refuses to delete paths outside a Downloads directory.
+        let target2 = appsDir.appendingPathComponent("Keep.app", isDirectory: true)
+        #expect(UpdateInstaller.applyElevatedUpdate(
+            pid: 999_999, uid: getuid(), target: target2.path, source: nonDownloadsSource.path,
+            stage: "", launch: "/usr/bin/true", cleanupSource: nonDownloadsSource.path
+        ) == 0)
+        #expect(FileManager.default.fileExists(atPath: nonDownloadsSource.path))
+
+        // 2. Non-writable parent directory triggers elevation callback, and falls back to revealInFinder on cancel.
+        let lockedApps = try sandbox.checked(sandbox.root.appendingPathComponent("LockedApps", isDirectory: true))
+        try FileManager.default.createDirectory(at: lockedApps, withIntermediateDirectories: true)
+        let lockedTarget = lockedApps.appendingPathComponent("Demo.app", isDirectory: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: lockedApps.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedApps.path) }
+
+        var capturedArgs: [String]?
+        let outcome = try UpdateInstaller.installBundle(
+            from: target, to: lockedTarget, stagingDirectory: nil, cleanupSource: nil,
+            helperExecutable: URL(fileURLWithPath: "/usr/bin/true"),
+            allowElevation: true,
+            runElevated: { _, args in
+                capturedArgs = args
+                return true
+            }
+        )
+        #expect(outcome == .relaunching)
+        #expect(capturedArgs?.first == UpdateInstaller.elevatedHelperFlag)
+        #expect(capturedArgs?.contains(lockedTarget.path) == true)
+
+        let cancelled = try UpdateInstaller.installBundle(
+            from: target, to: lockedTarget, stagingDirectory: nil, cleanupSource: nil,
+            helperExecutable: URL(fileURLWithPath: "/usr/bin/true"),
+            allowElevation: true,
+            runElevated: { _, _ in false }
+        )
+        #expect(cancelled == .revealInFinder(target))
     }
 
     @Test func standaloneSignerProducesAVerifiableManifest() throws {
