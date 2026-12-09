@@ -188,4 +188,15 @@ struct ADLicenseTests {
         #expect(lockedPrompt.isDismissed)
         #expect(lockedPrompt.verifiedLicense?.canonicalKey == validKey)
     }
+
+    @Test func trialPromptCadenceEnforcesDailyIntervalAndClockRollback() {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(TrialPromptCadence.everyLaunch.shouldShow(lastShown: t0, now: t0))
+        #expect(TrialPromptCadence.oncePerDay.shouldShow(lastShown: nil, now: t0))
+        #expect(!TrialPromptCadence.oncePerDay.shouldShow(lastShown: t0, now: t0.addingTimeInterval(3600)))
+        #expect(!TrialPromptCadence.oncePerDay.shouldShow(lastShown: t0, now: t0.addingTimeInterval(24 * 3600 - 1)))
+        #expect(TrialPromptCadence.oncePerDay.shouldShow(lastShown: t0, now: t0.addingTimeInterval(24 * 3600)))
+        // Clock moved backwards -> still shows.
+        #expect(TrialPromptCadence.oncePerDay.shouldShow(lastShown: t0, now: t0.addingTimeInterval(-60)))
+    }
 }

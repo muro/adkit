@@ -42,6 +42,28 @@ public enum TrialPromptActionResult: Equatable, Sendable {
     case wrongChoice
 }
 
+public enum TrialPromptCadence: Equatable, Sendable {
+    /// Show the trial prompt on every unlicensed interactive launch.
+    case everyLaunch
+    /// Show the trial prompt at most once per `interval` seconds.
+    case interval(TimeInterval)
+
+    public static let oncePerDay: TrialPromptCadence = .interval(24 * 60 * 60)
+
+    /// Returns whether the trial prompt should be shown at `now`, given `lastShown`.
+    /// If `lastShown` is in the future (clock moved backwards), returns `true`.
+    public func shouldShow(lastShown: Date?, now: Date = Date()) -> Bool {
+        switch self {
+        case .everyLaunch:
+            return true
+        case .interval(let seconds):
+            guard let lastShown else { return true }
+            let elapsed = now.timeIntervalSince(lastShown)
+            return elapsed < 0 || elapsed >= max(0, seconds)
+        }
+    }
+}
+
 /// Pure, UI-free Total Commander-style startup trial prompt state machine.
 /// Uses caller-supplied monotonic timestamps (`Duration`) so system clock changes
 /// cannot skip the countdown and unit tests require no real sleeps.
