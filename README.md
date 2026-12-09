@@ -12,6 +12,9 @@ Shared Swift 6 modules and release scripts for macOS 14+ desktop apps.
 
 ## Scripts
 
+- `scripts/bundle-common.sh` — Shared `.app` bundler (release build, `Info.plist` + git version stamping, ad-hoc signing, input-hash skip check, and `app_stage_extras` hook).
+- `scripts/sign-and-notarize.sh` — Inside-out Developer ID + Hardened Runtime signing (frameworks, dylibs, XPC services, nested helpers, bundled CLI binaries, and outer `.app`), `notarytool` submission, stapling, verification, and zipping.
+- `scripts/release-common.sh` — Shared release driver supporting both `notarize-zip` and versioned `github-release` modes (with optional `sign-update.swift` manifest generation and Homebrew tap updates).
 - `scripts/sign-update.swift` — Generates Ed25519 signing keys (optionally stored in macOS Keychain) and signs `update.json` manifests verified by `ADCore`'s `UpdateVerifier`:
   ```sh
   swift scripts/sign-update.swift keygen --keychain <service>
