@@ -6,7 +6,7 @@ Shared Swift 6 modules and release scripts for macOS 14+ desktop apps.
 
 - `ADCore` — UI-free core primitives (`AppUpdater`, `UpdateManifest`, `UpdateVerifier`, `TOMLPatcher`, `KeyChord`, `ResolvedKeymap`, `BoundedLRU`, `MotionLimits`, `MotionCurve`, `DiskAccessGuard`, `ThemeMode`, `ThemePalette`).
 - `ADUI` — Reusable AppKit views and helpers (`OverlayCard`, `UpdateCard`, `SettingsForm`, `SettingsShortcutsList`, `PaneTabBar`, `PanePathBar`, `FilterTokenStrip`, `RowScroller`, `Keycap`, `CardScrim`, `PaneMotion`, `ThemeColor`, `KeyChordEvent`).
-- `ADLicense` — Offline Ed25519 license verification (`LIC1.<payload>.<signature>`) and UI-free `StartupGate` state machine. Never contains signing code.
+- `ADLicense` — Offline Ed25519 license verification (`LIC1.<payload>.<signature>`) and UI-free `TrialPrompt` state machine. Never contains signing code.
 - `ADLicenseSigner` + `license-tool` — Offline Ed25519 keygen, license signing, verification, and revocation hash CLI (`keygen`, `sign`, `verify`, `revoke-hash`). Never linked into shipping apps.
 - `ADTestSupport` — Isolated test sandboxes (`TestSandbox`), child process runner (`runChild`), and async semaphore waits (`waitForTestSignal`).
 - `LaunchDiagnostics` — Async-signal-safe fatal signal handler (`installLaunchDiagnostics(envVar, appName)`) for unattended test and benchmark runs.

@@ -139,12 +139,12 @@ struct ADLicenseTests {
         #expect((try? LicenseVerifier.verifyFile(at: validFile, policy: policy).get().payload.licenseID) == "lic-001")
     }
 
-    @Test func startupGateStateMachineUsesInjectedMonotonicClock() throws {
+    @Test func trialPromptStateMachineUsesInjectedMonotonicClock() throws {
         let pair = LicenseSigner.generateKeyPair()
         let policy = LicensePolicy(product: product, publicKeys: ["k1": pair.publicKeyBase64])
         let validKey = try makeSignedKey(privateKey: pair.privateKeyBase64)
 
-        var gate = StartupGate(
+        var prompt = TrialPrompt(
             theme: .unixPermissions,
             shuffledLabels: ["644", "755", "777"],
             targetSlot: 2,
@@ -153,39 +153,39 @@ struct ADLicenseTests {
         )
 
         // While locked: countdown shows remaining, slots are blocked.
-        #expect(gate.isLocked(at: .milliseconds(1000)))
-        #expect(gate.remaining(at: .milliseconds(1000)) == .milliseconds(2500))
-        #expect(gate.promptText(at: .milliseconds(1000)) == "Continue unlocks in 2.5s")
-        #expect(gate.selectSlot(2, at: .milliseconds(2000)) == .blockedLocked)
-        #expect(!gate.isDismissed)
+        #expect(prompt.isLocked(at: .milliseconds(1000)))
+        #expect(prompt.remaining(at: .milliseconds(1000)) == .milliseconds(2500))
+        #expect(prompt.promptText(at: .milliseconds(1000)) == "Continue unlocks in 2.5s")
+        #expect(prompt.selectSlot(2, at: .milliseconds(2000)) == .blockedLocked)
+        #expect(!prompt.isDismissed)
 
         // Backwards timestamp cannot skip countdown.
-        #expect(gate.isLocked(at: .milliseconds(500)))
-        #expect(gate.remaining(at: .milliseconds(500)) == .milliseconds(2500))
+        #expect(prompt.isLocked(at: .milliseconds(500)))
+        #expect(prompt.remaining(at: .milliseconds(500)) == .milliseconds(2500))
 
         // Once unlocked: wrong choice stays open, matching slot dismisses.
         let unlockedAt = Duration.milliseconds(3500)
-        #expect(!gate.isLocked(at: unlockedAt))
-        #expect(gate.promptText(at: unlockedAt) == "Click 755 or press 2 to continue")
-        #expect(gate.selectSlot(1, at: unlockedAt) == .wrongChoice)
-        #expect(gate.selectSlot(3, at: unlockedAt) == .wrongChoice)
-        #expect(!gate.isDismissed)
-        #expect(gate.selectSlot(2, at: unlockedAt) == .dismissed)
-        #expect(gate.isDismissed)
+        #expect(!prompt.isLocked(at: unlockedAt))
+        #expect(prompt.promptText(at: unlockedAt) == "Click 755 or press 2 to continue")
+        #expect(prompt.selectSlot(1, at: unlockedAt) == .wrongChoice)
+        #expect(prompt.selectSlot(3, at: unlockedAt) == .wrongChoice)
+        #expect(!prompt.isDismissed)
+        #expect(prompt.selectSlot(2, at: unlockedAt) == .dismissed)
+        #expect(prompt.isDismissed)
 
         // Entering a valid license dismisses immediately even while locked.
-        var lockedGate = StartupGate(
+        var lockedPrompt = TrialPrompt(
             theme: .httpStatus,
             shuffledLabels: ["200", "404", "418"],
             targetSlot: 3,
             startedAt: .milliseconds(1000),
             delay: .milliseconds(2500)
         )
-        #expect(lockedGate.submitLicense("LIC1.bad.key", policy: policy) == .failure(.invalidFormat))
-        #expect(!lockedGate.isDismissed)
-        let result = lockedGate.submitLicense(validKey, policy: policy)
+        #expect(lockedPrompt.submitLicense("LIC1.bad.key", policy: policy) == .failure(.invalidFormat))
+        #expect(!lockedPrompt.isDismissed)
+        let result = lockedPrompt.submitLicense(validKey, policy: policy)
         #expect((try? result.get().payload.name) == "Ada Lovelace")
-        #expect(lockedGate.isDismissed)
-        #expect(lockedGate.verifiedLicense?.canonicalKey == validKey)
+        #expect(lockedPrompt.isDismissed)
+        #expect(lockedPrompt.verifiedLicense?.canonicalKey == validKey)
     }
 }

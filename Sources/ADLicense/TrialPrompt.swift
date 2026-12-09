@@ -36,16 +36,16 @@ public struct ChallengeOption: Equatable, Sendable {
     }
 }
 
-public enum StartupGateActionResult: Equatable, Sendable {
+public enum TrialPromptActionResult: Equatable, Sendable {
     case dismissed
     case blockedLocked
     case wrongChoice
 }
 
-/// Pure, UI-free Total Commander-style startup demo gate state machine.
+/// Pure, UI-free Total Commander-style startup trial prompt state machine.
 /// Uses caller-supplied monotonic timestamps (`Duration`) so system clock changes
 /// cannot skip the countdown and unit tests require no real sleeps.
-public struct StartupGate: Equatable, Sendable {
+public struct TrialPrompt: Equatable, Sendable {
     public static let defaultDelay: Duration = .milliseconds(2500)
 
     public let theme: ChallengeTheme
@@ -66,9 +66,9 @@ public struct StartupGate: Equatable, Sendable {
         shuffledLabels: [String],
         targetSlot: Int,
         startedAt: Duration,
-        delay: Duration = StartupGate.defaultDelay
+        delay: Duration = TrialPrompt.defaultDelay
     ) {
-        precondition(shuffledLabels.count == 3, "StartupGate requires exactly 3 challenge labels")
+        precondition(shuffledLabels.count == 3, "TrialPrompt requires exactly 3 challenge labels")
         precondition((1...3).contains(targetSlot), "targetSlot must be 1, 2, or 3")
         self.theme = theme
         self.options = shuffledLabels.enumerated().map { ChallengeOption(slot: $0.offset + 1, label: $0.element) }
@@ -79,7 +79,7 @@ public struct StartupGate: Equatable, Sendable {
 
     public init(
         startedAt: Duration,
-        delay: Duration = StartupGate.defaultDelay,
+        delay: Duration = TrialPrompt.defaultDelay,
         using generator: inout some RandomNumberGenerator
     ) {
         let theme = ChallengeTheme.allCases.randomElement(using: &generator) ?? .unixPermissions
@@ -88,7 +88,7 @@ public struct StartupGate: Equatable, Sendable {
         self.init(theme: theme, shuffledLabels: labels, targetSlot: targetSlot, startedAt: startedAt, delay: delay)
     }
 
-    public init(startedAt: Duration, delay: Duration = StartupGate.defaultDelay) {
+    public init(startedAt: Duration, delay: Duration = TrialPrompt.defaultDelay) {
         var rng = SystemRandomNumberGenerator()
         self.init(startedAt: startedAt, delay: delay, using: &rng)
     }
@@ -118,7 +118,7 @@ public struct StartupGate: Equatable, Sendable {
     }
 
     /// Handles clicking one of the 3 challenge buttons or pressing `1`, `2`, or `3`.
-    public mutating func selectSlot(_ slot: Int, at now: Duration) -> StartupGateActionResult {
+    public mutating func selectSlot(_ slot: Int, at now: Duration) -> TrialPromptActionResult {
         guard !isDismissed else { return .dismissed }
         if isLocked(at: now) {
             return .blockedLocked
