@@ -11,4 +11,5 @@ check_forbidden() {
     fi
 }
 
-check_forbidden "ADCore/ADCoreTests (no UI imports)" "AppKit|SwiftUI|Quartz|QuartzCore" Sources/ADCore Tests/ADCoreTests
+check_forbidden "ADCore/ADLicense/Tests (no UI imports)" "AppKit|SwiftUI|Quartz|QuartzCore" Sources/ADCore Sources/ADLicense Sources/ADLicenseSigner Tests/ADCoreTests Tests/ADLicenseTests
+check_forbidden "ADLicense (must not import signing code)" "ADLicenseSigner" Sources/ADLicense
