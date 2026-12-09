@@ -47,6 +47,7 @@ void installLaunchDiagnostics(const char *envVar, const char *appName) {
     const char *varName = (envVar && envVar[0] != '\0') ? envVar : "AD_UNATTENDED";
     const char *name = (appName && appName[0] != '\0') ? appName : "App";
     const char *enabled = getenv(varName);
+    if (!enabled) enabled = getenv("AD_UNATTENDED");
     if (!enabled || strcmp(enabled, "1")) return;
     int written = snprintf(fatalPrefix, sizeof(fatalPrefix), "%s unattended fatal signal (hex): ", name);
     if (written > 0) {
