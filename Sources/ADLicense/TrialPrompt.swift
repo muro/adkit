@@ -46,7 +46,7 @@ public enum TrialPromptActionResult: Equatable, Sendable {
 /// Uses caller-supplied monotonic timestamps (`Duration`) so system clock changes
 /// cannot skip the countdown and unit tests require no real sleeps.
 public struct TrialPrompt: Equatable, Sendable {
-    public static let defaultDelay: Duration = .milliseconds(2500)
+    public static let defaultDelay: Duration = .milliseconds(500)
 
     public let theme: ChallengeTheme
     public let options: [ChallengeOption]
@@ -111,13 +111,10 @@ public struct TrialPrompt: Equatable, Sendable {
     }
 
     public func promptText(at now: Duration) -> String {
-        if isLocked(at: now) {
-            return "Continue unlocks in \(remainingSecondsText(at: now))"
-        }
-        return "Click \(targetLabel) or press \(targetSlot) to continue"
+        "Click \(targetLabel) to continue"
     }
 
-    /// Handles clicking one of the 3 challenge buttons or pressing `1`, `2`, or `3`.
+    /// Handles clicking one of the 3 challenge buttons.
     public mutating func selectSlot(_ slot: Int, at now: Duration) -> TrialPromptActionResult {
         guard !isDismissed else { return .dismissed }
         if isLocked(at: now) {

@@ -148,25 +148,25 @@ struct ADLicenseTests {
             theme: .unixPermissions,
             shuffledLabels: ["644", "755", "777"],
             targetSlot: 2,
-            startedAt: .milliseconds(1000),
-            delay: .milliseconds(2500)
+            startedAt: .milliseconds(1000)
         )
 
-        // While locked: countdown shows remaining, slots are blocked.
+        // While locked (default 0.5s): slots are blocked, prompt has no ticking countdown.
+        #expect(prompt.delay == .milliseconds(500))
         #expect(prompt.isLocked(at: .milliseconds(1000)))
-        #expect(prompt.remaining(at: .milliseconds(1000)) == .milliseconds(2500))
-        #expect(prompt.promptText(at: .milliseconds(1000)) == "Continue unlocks in 2.5s")
-        #expect(prompt.selectSlot(2, at: .milliseconds(2000)) == .blockedLocked)
+        #expect(prompt.remaining(at: .milliseconds(1000)) == .milliseconds(500))
+        #expect(prompt.promptText(at: .milliseconds(1000)) == "Click 755 to continue")
+        #expect(prompt.selectSlot(2, at: .milliseconds(1200)) == .blockedLocked)
         #expect(!prompt.isDismissed)
 
-        // Backwards timestamp cannot skip countdown.
+        // Backwards timestamp cannot skip the unlock delay.
         #expect(prompt.isLocked(at: .milliseconds(500)))
-        #expect(prompt.remaining(at: .milliseconds(500)) == .milliseconds(2500))
+        #expect(prompt.remaining(at: .milliseconds(500)) == .milliseconds(500))
 
         // Once unlocked: wrong choice stays open, matching slot dismisses.
-        let unlockedAt = Duration.milliseconds(3500)
+        let unlockedAt = Duration.milliseconds(1500)
         #expect(!prompt.isLocked(at: unlockedAt))
-        #expect(prompt.promptText(at: unlockedAt) == "Click 755 or press 2 to continue")
+        #expect(prompt.promptText(at: unlockedAt) == "Click 755 to continue")
         #expect(prompt.selectSlot(1, at: unlockedAt) == .wrongChoice)
         #expect(prompt.selectSlot(3, at: unlockedAt) == .wrongChoice)
         #expect(!prompt.isDismissed)
